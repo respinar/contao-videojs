@@ -12,10 +12,10 @@ declare(strict_types=1);
 
 namespace Respinar\ContaoPlyrBundle\ContaoManager;
 
+use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\ManagerPlugin\Bundle\BundlePluginInterface;
 use Contao\ManagerPlugin\Bundle\Config\BundleConfig;
 use Contao\ManagerPlugin\Bundle\Parser\ParserInterface;
-use Contao\CoreBundle\ContaoCoreBundle;
 use Respinar\ContaoPlyrBundle\RespinarContaoPlyrBundle;
 
 class Plugin implements BundlePluginInterface
