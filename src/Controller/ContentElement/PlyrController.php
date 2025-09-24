@@ -24,7 +24,6 @@ use Symfony\Component\HttpFoundation\Response;
 #[AsContentElement(category: 'media')]
 class PlyrController extends AbstractContentElementController
 {
-
     public const TYPE = 'plyr';
 
     /**
@@ -36,9 +35,23 @@ class PlyrController extends AbstractContentElementController
     {
     }
 
+    /**
+     * Extracts resolution (e.g., 720 or 1080) from a filename.
+     */
+    public function extractResolution(string $filename): string|null
+    {
+        // Pattern matches numbers followed by 'p' (e.g., 720p, 1080p)
+        $pattern = '/(\d+)p/i';
+
+        if (preg_match($pattern, $filename, $matches)) {
+            return $matches[1]; // Returns the number part (e.g., "720")
+        }
+
+        return null; // No resolution found
+    }
+
     protected function getResponse(FragmentTemplate $template, ContentModel $model, Request $request): Response
     {
-
         // Find and order source files
         $filesystemItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $model->playerSRC ?: '');
 
@@ -48,30 +61,29 @@ class PlyrController extends AbstractContentElementController
 
         $template->set('source_files', $sourceFiles);
 
-        if($this->isBackendScope($request)) {
+        if ($this->isBackendScope($request)) {
             return $template->getResponse();
         }
-        
+
         // Compile data
         $plyrData = $filesystemItems->first()?->isVideo() ?? false
             ? $this->buildVideoMediaData($model, $sourceFiles)
-            : $this->buildAudioMediaData($model, $sourceFiles);        
+            : $this->buildAudioMediaData($model, $sourceFiles);
 
         $template->set('plyr', (object) $plyrData);
 
         // Add schema data
-        $schemaData = $this->buildSchemaData($model, $sourceFiles[0]);     
+        $schemaData = $this->buildSchemaData($model, $sourceFiles[0]);
         if ($schemaData) {
             $template->set('schema', $schemaData);
         }
 
         // Add JavaScript file to the page
         $GLOBALS['TL_CSS'][] = 'bundles/respinarcontaoplyr/plyr.css|static';
-        $GLOBALS['TL_JAVASCRIPT'][] = 'bundles/respinarcontaoplyr/plyr.min.js|static';        
+        $GLOBALS['TL_JAVASCRIPT'][] = 'bundles/respinarcontaoplyr/plyr.min.js|static';
 
         return $template->getResponse();
     }
-
 
     /**
      * @param list<FilesystemItem> $sourceFiles
@@ -92,7 +104,7 @@ class PlyrController extends AbstractContentElementController
         $size = StringUtil::deserialize($model->playerSize, true);
 
         $attributes = $this->parsePlayerOptions($model)
-            ->setIfExists('id', 'plyr-' . $model->id)
+            ->setIfExists('id', 'plyr-'.$model->id)
             ->setIfExists('poster', $poster?->path)
             ->setIfExists('width', $size[0] ?? null)
             ->setIfExists('height', $size[1] ?? null)
@@ -127,17 +139,17 @@ class PlyrController extends AbstractContentElementController
         if (null !== $model->textTrackSRC) {
             $trackItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $model->textTrackSRC);
 
-            foreach ($trackItems as $trackItem) {                
+            foreach ($trackItems as $trackItem) {
                 if (!$publicUri = $this->filesStorage->generatePublicUri($trackItem->getPath())) {
                     continue;
-                }              
+                }
 
                 $extraMetadata = $trackItem->getExtraMetadata();
 
                 if (!$textTrack = $extraMetadata->getTextTrack()) {
                     continue;
                 }
-                
+
                 if (!$langCode = $textTrack->getSourceLanguage()) {
                     continue;
                 }
@@ -145,7 +157,7 @@ class PlyrController extends AbstractContentElementController
                 if (!$label = $extraMetadata->getLocalized()?->getFirst()?->getTitle()) {
                     $label = $localeNames[$langCode] ?? $langCode;
                 }
-                
+
                 $tracks[] = (new HtmlAttributes())
                     ->setIfExists('kind', $textTrack->getType()?->value)
                     ->set('label', $label)
@@ -248,30 +260,9 @@ class PlyrController extends AbstractContentElementController
     }
 
     /**
-     * Extracts resolution (e.g., 720 or 1080) from a filename.
-     * @return string|null
+     * Generates schema.org structured data for the media content.
      */
-    public function extractResolution(string $filename): ?string
-    {
-        // Pattern matches numbers followed by 'p' (e.g., 720p, 1080p)
-        $pattern = '/(\d+)p/i';
-        
-        if (preg_match($pattern, $filename, $matches)) {
-            return $matches[1]; // Returns the number part (e.g., "720")
-        }
-        
-        return null; // No resolution found
-    }
-
-
-    /**
-     * Generates schema.org structured data for the media content
-     * 
-     * @param ContentModel $model
-     * @param $sourceFile
-     * @return array|null
-     */
-    private function buildSchemaData(ContentModel $model, $sourceFile): ?array
+    private function buildSchemaData(ContentModel $model, $sourceFile): array|null
     {
         if (empty($sourceFile)) {
             return null;
@@ -285,7 +276,7 @@ class PlyrController extends AbstractContentElementController
         // Basic schema structure
         $schema = [
             '@type' => $schemaType,
-            'identifier' => '#/schema/file/' . $sourceFile->getUuid(),
+            'identifier' => '#/schema/file/'.$sourceFile->getUuid(),
             'name' => !empty($localizedMetadata?->getTitle()) ? $localizedMetadata->getTitle() : pathinfo($sourceFile->getName(), PATHINFO_FILENAME),
             'description' => !empty($localizedMetadata?->getAlt()) ? $localizedMetadata->getAlt() : $localizedMetadata?->getCaption() ?? '',
             'contentUrl' => (string) $this->publicUriByStoragePath[$sourceFile->getPath()],
@@ -303,12 +294,12 @@ class PlyrController extends AbstractContentElementController
                 $schema['width'] = [
                     '@type' => 'QuantitativeValue',
                     'value' => $size[0],
-                    'unitCode' => 'PX'
+                    'unitCode' => 'PX',
                 ];
                 $schema['height'] = [
                     '@type' => 'QuantitativeValue',
                     'value' => $size[1],
-                    'unitCode' => 'PX'
+                    'unitCode' => 'PX',
                 ];
             }
         }
@@ -317,20 +308,20 @@ class PlyrController extends AbstractContentElementController
         if (!empty($model->textTrackSRC)) {
             $trackItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $model->textTrackSRC);
             $captions = [];
-            
+
             foreach ($trackItems as $trackItem) {
                 if ($publicUri = $this->filesStorage->generatePublicUri($trackItem->getPath())) {
                     $trackMetadata = $trackItem->getExtraMetadata();
                     if ($textTrack = $trackMetadata->getTextTrack()) {
                         $captions[] = [
                             '@type' => 'MediaObject',
-                            'contentUrl' => (string)$publicUri,
-                            'inLanguage' => $textTrack->getSourceLanguage() ?? ''
+                            'contentUrl' => (string) $publicUri,
+                            'inLanguage' => $textTrack->getSourceLanguage() ?? '',
                         ];
                     }
                 }
             }
-            
+
             if (!empty($captions)) {
                 $schema['caption'] = $captions;
             }
@@ -340,30 +331,27 @@ class PlyrController extends AbstractContentElementController
     }
 
     /**
-     * Helper function to get poster path
-     * 
-     * @param ContentModel $model
-     * @return string|null
+     * Helper function to get poster path.
      */
-    private function getPosterPath(ContentModel $model): ?string
+    private function getPosterPath(ContentModel $model): string|null
     {
         if (!$uuid = $model->posterSRC) {
             return null;
         }
-    
+
         // Use FilesystemUtil to get the filesystem item from UUID
         $filesystemItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $uuid);
-    
+
         // Get the first (and should be only) item
         $filesystemItem = $filesystemItems->first();
-    
+
         if (!$filesystemItem) {
             return null;
         }
-    
+
         // Generate absolute URL and convert to string
         $uri = $this->filesStorage->generatePublicUri($filesystemItem->getPath());
+
         return $uri ? (string) $uri : null;
     }
-    
 }
