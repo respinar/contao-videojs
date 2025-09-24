@@ -12,8 +12,8 @@ declare(strict_types=1);
 
 namespace Respinar\ContaoPlyr\Tests;
 
-use Respinar\ContaoPlyr\RespinarContaoPlyrBundle;
 use PHPUnit\Framework\TestCase;
+use Respinar\ContaoPlyr\RespinarContaoPlyrBundle;
 
 class RespinarContaoPlyrBundleTest extends TestCase
 {
