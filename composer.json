@@ -1,11 +1,11 @@
 {
-    "name": "respinar/contao-plyr-bundle",
+    "name": "respinar/contao-plyr",
     "description": "A Plyr bundle for Contao CMS",
     "keywords": ["contao", "plyr", "video", "bundle"],
     "type": "contao-bundle",
     "require": {
-        "php": "^8.0",
-        "contao/core-bundle": "^5.0"
+        "php": "^8.3",
+        "contao/core-bundle": "^5.3"
     },
     "license": "MIT",
     "authors": [
