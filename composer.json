@@ -1,28 +1,46 @@
 {
     "name": "respinar/contao-plyr",
-    "description": "A Plyr bundle for Contao CMS",
-    "keywords": ["contao", "plyr", "video", "bundle"],
+    "description": "A Plyr media player content element for Contao CMS",
+    "keywords": ["contao", "plyr", "video", "audio", "bundle", "media"],
     "type": "contao-bundle",
-    "require": {
-        "php": "^8.3",
-        "contao/core-bundle": "^5.3"
-    },
     "license": "MIT",
     "authors": [
         {
             "name": "Hamid Peywasti",
-            "email": "hamid@respinar.com"
+            "email": "hamid@respinar.com",
+            "homepage": "https://respinar.com"
         }
     ],
+    "require": {
+        "php": "^8.3",
+        "contao/core-bundle": "^5.3"
+    },
     "require-dev": {
-        "contao/manager-plugin": "^2.12"
+        "contao/manager-plugin": "^2.12",
+        "phpunit/phpunit": "^10.5 || ^11.0"
     },
     "autoload": {
         "psr-4": {
             "Respinar\\ContaoPlyrBundle\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Respinar\\ContaoPlyrBundle\\Tests\\": "tests/"
+        }
+    },
     "extra": {
         "contao-manager-plugin": "Respinar\\ContaoPlyrBundle\\ContaoManager\\Plugin"
+    },
+    "scripts": {
+        "test": "phpunit --colors=always"
+    },
+    "config": {
+        "allow-plugins": {
+            "contao-components/installer": true,
+            "php-http/discovery": false,
+            "contao/manager-plugin": true
+        },
+        "sort-packages": true
     }
 }
