@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Respinar\ContaoPlyrBundle\Controller\ContentElement;
+namespace Respinar\ContaoVideojsBundle\Controller\ContentElement;
 
 use Contao\ContentModel;
 use Contao\CoreBundle\Controller\ContentElement\AbstractContentElementController;
@@ -31,13 +31,14 @@ use Symfony\Component\Uid\Uuid;
  *          sources: list<HtmlAttributes>,
  *          tracks?: list<HtmlAttributes>
  *      },
- *      metadata: Metadata
+ *      metadata: Metadata,
+ *      player: array{attributes: HtmlAttributes, skin_attributes: HtmlAttributes}|null
  *  }
  */
 #[AsContentElement(category: 'media')]
-class PlyrController extends AbstractContentElementController
+class VideojsController extends AbstractContentElementController
 {
-    public const TYPE = 'plyr';
+    public const TYPE = 'videojs';
 
     /**
      * @var array<string, UriInterface>
@@ -52,15 +53,18 @@ class PlyrController extends AbstractContentElementController
     }
 
     /**
-     * Extracts resolution (e.g. 720 or 1080) from a filename.
+     * Builds the inline style for the Video.js skin: aspect ratio (default 16:9)
+     * and an optional maximum width.
      */
-    private static function extractResolution(string $filename): string|null
+    private static function buildSkinStyle(int|null $width, int|null $height): string
     {
-        if (preg_match('/(\d+)p/i', $filename, $matches)) {
-            return $matches[1];
+        $style = 'aspect-ratio: '.($width && $height ? $width.' / '.$height : '16 / 9');
+
+        if ($width) {
+            $style .= '; max-width: '.$width.'px';
         }
 
-        return null;
+        return $style;
     }
 
     protected function getResponse(FragmentTemplate $template, ContentModel $model, Request $request): Response
@@ -81,10 +85,8 @@ class PlyrController extends AbstractContentElementController
             ? $this->buildVideoMediaData($model, $sourceFiles)
             : $this->buildAudioMediaData($model, $sourceFiles);
 
-        // Contao figure component expects "figure"; keep "plyr" as a BC alias.
-        $figure = (object) $figureData;
-        $template->set('figure', $figure);
-        $template->set('plyr', $figure);
+        // The Contao figure component expects the media data as "figure".
+        $template->set('figure', (object) $figureData);
 
         if ($schemaData = $this->buildSchemaData($model, $sourceFiles[0])) {
             $template->set('schema', $schemaData);
@@ -108,16 +110,24 @@ class PlyrController extends AbstractContentElementController
             $poster = $this->filesStorage->generatePublicUri(Uuid::fromBinary($uuid));
         }
 
-        $size = StringUtil::deserialize($model->playerSize, true);
+        [$width, $height] = $this->getPlayerDimensions($model);
 
         $attributes = $this->parsePlayerOptions($model)
-            ->setIfExists('id', 'plyr-'.$model->id)
-            ->set('data-plyr', true)
-            ->setIfExists('poster', $poster ? (string) $poster : null)
-            ->setIfExists('width', $size[0] ?? null)
-            ->setIfExists('height', $size[1] ?? null)
+            ->setIfExists('id', 'videojs-'.$model->id)
             ->setIfExists('preload', $model->playerPreload)
         ;
+
+        if ($player = $this->buildPlayerData($model, $poster ? (string) $poster : null, $width, $height, true)) {
+            // The Video.js skin provides the controls and reads the poster from the player.
+            $attributes->set('playsinline');
+        } else {
+            // Without controls the media element is rendered on its own.
+            $attributes
+                ->setIfExists('poster', $poster ? (string) $poster : null)
+                ->setIfExists('width', $width)
+                ->setIfExists('height', $height)
+            ;
+        }
 
         $range = $model->playerStart || $model->playerStop
             ? '#t='.$model->playerStart.($model->playerStop ? ','.$model->playerStop : '')
@@ -133,7 +143,6 @@ class PlyrController extends AbstractContentElementController
                 return (new HtmlAttributes())
                     ->setIfExists('type', $item->getMimeType(''))
                     ->set('src', $this->publicUriByStoragePath[$item->getPath()].$range)
-                    ->setIfExists('size', self::extractResolution($item->getName()))
                 ;
             },
             $sourceFiles,
@@ -184,6 +193,7 @@ class PlyrController extends AbstractContentElementController
             'metadata' => new Metadata([
                 Metadata::VALUE_CAPTION => array_filter($captions)[0] ?? '',
             ]),
+            'player' => $player,
         ];
     }
 
@@ -198,10 +208,15 @@ class PlyrController extends AbstractContentElementController
     {
         $attributes = $this
             ->parsePlayerOptions($model)
-            ->setIfExists('id', 'plyr-'.$model->id)
-            ->set('data-plyr', true)
+            ->setIfExists('id', 'videojs-'.$model->id)
             ->setIfExists('preload', $model->playerPreload)
         ;
+
+        $player = $this->buildPlayerData($model, null, null, null, false);
+
+        if ($player) {
+            $attributes->set('playsinline');
+        }
 
         $captions = [$model->playerCaption];
 
@@ -227,16 +242,21 @@ class PlyrController extends AbstractContentElementController
             'metadata' => new Metadata([
                 Metadata::VALUE_CAPTION => array_filter($captions)[0] ?? '',
             ]),
+            'player' => $player,
         ];
     }
 
+    /**
+     * Returns the native media attributes. "controls" is never set on the media
+     * element: the Video.js skin renders the controls (and native controls would
+     * show up next to them).
+     */
     private function parsePlayerOptions(ContentModel $model): HtmlAttributes
     {
-        $attributes = new HtmlAttributes(['controls' => true]);
+        $attributes = new HtmlAttributes();
 
         foreach (StringUtil::deserialize($model->playerOptions, true) as $option) {
             if ('player_nocontrols' === $option) {
-                $attributes->unset('controls');
                 continue;
             }
 
@@ -244,6 +264,48 @@ class PlyrController extends AbstractContentElementController
         }
 
         return $attributes;
+    }
+
+    private function hasControls(ContentModel $model): bool
+    {
+        return !\in_array('player_nocontrols', StringUtil::deserialize($model->playerOptions, true), true);
+    }
+
+    /**
+     * Returns the attributes for the Video.js player and skin elements, or null
+     * if the controls are disabled (the bare media element is rendered instead).
+     *
+     * @return array{attributes: HtmlAttributes, skin_attributes: HtmlAttributes}|null
+     */
+    private function buildPlayerData(ContentModel $model, string|null $poster, int|null $width, int|null $height, bool $isVideo): array|null
+    {
+        if (!$this->hasControls($model)) {
+            return null;
+        }
+
+        $skinAttributes = new HtmlAttributes();
+
+        // Audio skins size themselves; only video needs an aspect ratio.
+        if ($isVideo) {
+            $skinAttributes->set('style', self::buildSkinStyle($width, $height));
+        }
+
+        return [
+            'attributes' => (new HtmlAttributes())->setIfExists('poster', $poster),
+            'skin_attributes' => $skinAttributes,
+        ];
+    }
+
+    /**
+     * @return array{0: int|null, 1: int|null}
+     */
+    private function getPlayerDimensions(ContentModel $model): array
+    {
+        $size = StringUtil::deserialize($model->playerSize, true);
+
+        $dimension = static fn (mixed $value): int|null => is_numeric($value) && (int) $value > 0 ? (int) $value : null;
+
+        return [$dimension($size[0] ?? null), $dimension($size[1] ?? null)];
     }
 
     /**
