@@ -1,0 +1,85 @@
+{% extends "@Contao/content_element/_base.html.twig" %}
+{% use "@Contao/component/_figure.html.twig" %}
+{% use "@Contao/component/_stylesheet.html.twig" %}
+
+{% block content %}
+    {% if as_editor_view %}
+        {% block editor_view %}
+            <ul>
+                {% for source_file in source_files %}
+                    <li>
+                        <span>{{ source_file.name }}</span>
+                        <span class="size">({{ source_file.fileSize|format_bytes }})</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endblock %}
+    {% else %}
+        {{ block('figure_component') }}
+    {% endif %}
+{% endblock %}
+
+{% block media %}
+    {% set media_attributes = attrs(figure.media.attributes)
+        .mergeWith(media_attributes|default)
+    %}
+    {% set media_element %}
+        <{{ figure.media.type }}{{ media_attributes }}>
+            {% for source_attributes in figure.media.sources %}
+                {% do csp_source('media-src', source_attributes.src) %}
+                <source{{ source_attributes }}>
+            {% endfor %}
+            {% for track_attributes in figure.media.tracks|default([]) %}
+                {% do csp_source('media-src', track_attributes.src) %}
+                <track{{ track_attributes }}>
+            {% endfor %}
+        </{{ figure.media.type }}>
+    {% endset %}
+
+    {# Without controls (player_nocontrols) the bare media element is rendered. #}
+    {% if figure.player %}
+        <{{ figure.media.type }}-player{{ figure.player.attributes }}>
+            <{{ figure.media.type }}-neutral-skin{{ figure.player.skin_attributes }}>
+                {{ media_element }}
+            </{{ figure.media.type }}-neutral-skin>
+        </{{ figure.media.type }}-player>
+    {% else %}
+        {{ media_element }}
+    {% endif %}
+{% endblock %}
+
+{% block style %}
+    {% if figure is defined and figure.player %}
+        {% add 'videojs_css' to stylesheets %}
+            {% with {file: videojs_css_file|default(asset('bundles/respinarcontaovideojs/videojs/global.css')), lazy: false} %}
+                {{ block('stylesheet_component') }}
+            {% endwith %}
+        {% endadd %}
+    {% endif %}
+{% endblock %}
+
+{% block script %}
+    {% if figure is defined and figure.player %}
+        {% set script_attributes = attrs()
+            .set('type', 'module')
+            .setIfExists('nonce', csp_nonce('script-src'))
+            .mergeWith(script_attributes|default)
+        %}
+        {# One bundle per preset, each loaded once per page. #}
+        {% if figure.media.type == 'audio' %}
+            {% add 'videojs_audio_js' to body %}
+                <script src="{{ videojs_audio_js_file|default(asset('bundles/respinarcontaovideojs/videojs/audio-neutral.js')) }}"{{ script_attributes }}></script>
+            {% endadd %}
+        {% else %}
+            {% add 'videojs_video_js' to body %}
+                <script src="{{ videojs_video_js_file|default(asset('bundles/respinarcontaovideojs/videojs/video-neutral.js')) }}"{{ script_attributes }}></script>
+            {% endadd %}
+        {% endif %}
+    {% endif %}
+{% endblock %}
+
+{% block metadata %}
+    {% if schema is defined and schema is not empty %}
+        {% do add_schema_org(schema) %}
+    {% endif %}
+{% endblock %}
