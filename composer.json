@@ -1,7 +1,14 @@
 {
-    "name": "respinar/contao-plyr",
-    "description": "A Plyr media player content element for Contao CMS",
-    "keywords": ["contao", "plyr", "video", "audio", "bundle", "media"],
+    "name": "respinar/contao-videojs",
+    "description": "A Video.js media player content element for Contao CMS",
+    "keywords": [
+        "contao",
+        "videojs",
+        "video",
+        "audio",
+        "bundle",
+        "media"
+    ],
     "type": "contao-bundle",
     "license": "MIT",
     "authors": [
@@ -21,16 +28,16 @@
     },
     "autoload": {
         "psr-4": {
-            "Respinar\\ContaoPlyrBundle\\": "src/"
+            "Respinar\\ContaoVideojsBundle\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Respinar\\ContaoPlyrBundle\\Tests\\": "tests/"
+            "Respinar\\ContaoVideojsBundle\\Tests\\": "tests/"
         }
     },
     "extra": {
-        "contao-manager-plugin": "Respinar\\ContaoPlyrBundle\\ContaoManager\\Plugin"
+        "contao-manager-plugin": "Respinar\\ContaoVideojsBundle\\ContaoManager\\Plugin"
     },
     "scripts": {
         "test": "phpunit --colors=always"
@@ -42,5 +49,8 @@
             "contao/manager-plugin": true
         },
         "sort-packages": true
+    },
+    "replace": {
+        "respinar/contao-plyr": "self.version"
     }
 }
