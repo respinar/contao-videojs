@@ -2,13 +2,13 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
     <file source-language="en" target-language="de" datatype="plaintext" original="default">
         <body>
-            <trans-unit id="CTE.plyr.0">
-                <source>Plyr Video/audio</source>
-                <target>Plyr-Video/Audio</target>
+            <trans-unit id="CTE.videojs.0">
+                <source>Video.js Video/audio</source>
+                <target>Video.js-Video/Audio</target>
             </trans-unit>
-            <trans-unit id="CTE.plyr.1">
-                <source>Add a Plyr video/audio player</source>
-                <target>Einen Plyr-Video/Audio player hinzufügen</target>
+            <trans-unit id="CTE.videojs.1">
+                <source>Add a Video.js video/audio player</source>
+                <target>Einen Video.js-Video/Audio-Player hinzufügen</target>
             </trans-unit>
         </body>
     </file>
