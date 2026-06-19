@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Respinar\ContaoPlyrBundle\Controller\ContentElement\PlyrController;
+use Respinar\ContaoVideojsBundle\Controller\ContentElement\VideojsController;
 
-$GLOBALS['TL_DCA']['tl_content']['palettes'][PlyrController::TYPE] = '
+$GLOBALS['TL_DCA']['tl_content']['palettes'][VideojsController::TYPE] = '
     {type_legend},type,headline,title;
     {source_legend},playerSRC;
     {texttrack_legend},textTrackSRC;
